@@ -1,0 +1,150 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model User {
+  id        String   @id @default(cuid())
+  email     String   @unique
+  name      String
+  password  String
+  role      UserRole @default(CUSTOMER)
+  status    UserStatus @default(ACTIVE)
+  upiAddress String?  @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  organizedEvents Event[] @relation("EventOrganizer")
+  bookings        Booking[]
+  
+  @@map("users")
+}
+
+model Event {
+  id          String     @id @default(cuid())
+  title       String
+  description String
+  date        DateTime
+  location    String
+  image       String?
+  category    String
+  status      EventStatus @default(DRAFT)
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+
+  // Relations
+  organizerId   String
+  organizer     User @relation("EventOrganizer", fields: [organizerId], references: [id])
+  ticketTypes   TicketType[]
+  bookings      Booking[]
+
+  @@map("events")
+}
+
+model TicketType {
+  id          String  @id @default(cuid())
+  name        String
+  description String?
+  price       Float
+  quantity    Int
+  sold        Int     @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  // Relations
+  eventId String
+  event   Event @relation(fields: [eventId], references: [id])
+  tickets Ticket[]
+
+  @@map("ticket_types")
+}
+
+model Booking {
+  id           String        @id @default(cuid())
+  totalAmount  Float
+  paymentId    String?
+  paymentStatus PaymentStatus @default(PENDING)
+  status       BookingStatus @default(CONFIRMED)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  // Relations
+  userId String
+  user   User @relation(fields: [userId], references: [id])
+  eventId String
+  event   Event @relation(fields: [eventId], references: [id])
+  tickets Ticket[]
+
+  @@map("bookings")
+}
+
+model Ticket {
+  id        String   @id @default(cuid())
+  qrCode    String   @unique
+  used      Boolean  @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  // Relations
+  bookingId     String
+  booking       Booking @relation(fields: [bookingId], references: [id])
+  ticketTypeId  String
+  ticketType    TicketType @relation(fields: [ticketTypeId], references: [id])
+
+  @@map("tickets")
+}
+
+model DiscountCode {
+  id          String   @id @default(cuid())
+  code        String   @unique
+  percentage  Float
+  maxUses     Int?
+  usedCount   Int      @default(0)
+  validFrom   DateTime
+  validUntil  DateTime
+  isActive    Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@map("discount_codes")
+}
+
+enum UserRole {
+  ADMIN
+  ORGANIZER
+  CUSTOMER
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  BANNED
+}
+
+enum EventStatus {
+  DRAFT
+  PUBLISHED
+  CANCELLED
+  COMPLETED
+}
+
+enum PaymentStatus {
+  PENDING
+  COMPLETED
+  FAILED
+  REFUNDED
+}
+
+enum BookingStatus {
+  PENDING
+  CONFIRMED
+  CANCELLED
+}
